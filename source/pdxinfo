@@ -1,0 +1,7 @@
+name=CranKlown
+author=Kai Kunze
+description=Crank the seesaw. Catch the clown. Pop the rows.
+bundleID=de.kaikunze.cranklown
+version=0.1.0
+buildNumber=1
+imagePath=images/

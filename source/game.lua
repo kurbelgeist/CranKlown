@@ -1,0 +1,207 @@
+-- CranKlown controller. Deliberately free of the `playdate` global (CrankStax
+-- pattern): `Game:tick(input)` takes a plain input table and returns a list of
+-- events, so the whole rules engine runs under stock `lua` with no stub.
+--
+-- input  = { crank = <degrees this frame>, docked = <bool>,
+--            left/right = <held>, a = <pressed>, b = <pressed> }
+-- events = { {kind = "pop", row = r, score = n}, {kind = "splat"}, ... }
+--
+-- The loop (Exidy Circus, 1977): one clown airborne, one waiting on the
+-- lowered end of the seesaw. Catch the faller on the RAISED end and the plank
+-- flips, launching the partner -- lever arm sets height, plank velocity plus
+-- landing offset set aim. Landing on the flat of the plank is a weak rebound
+-- with no launch; missing the plank is a splat. Rows refill instantly (arcade
+-- rule), so play is continuous and difficulty escalates instead of resetting.
+-- B flips the plank mid-air -- Circus Atari's one great addition.
+
+Game = {}
+Game.__index = Game
+
+Game.STATE_TITLE   = "title"
+Game.STATE_PLAYING = "playing"
+Game.STATE_OVER    = "over"
+
+function Game.new(rng)
+    local self = setmetatable({}, Game)
+    self.rng = rng or math.random
+    self.state = Game.STATE_TITLE
+    self.best = 0
+    self:_reset()
+    return self
+end
+
+function Game:_reset()
+    self.seesaw = Seesaw.new()
+    self.rows = Rows.new()
+    self.clown = nil                -- the airborne clown, nil while serving
+    self.score = 0
+    self.lives = Const.LIVES
+    self.waveIndex = 1
+    self.rowClears = 0
+    self.serveSide = 1              -- 1 = the platform on the right
+    self.events = {}
+    self:_loadWave()
+end
+
+function Game:_emit(kind, data)
+    local e = data or {}
+    e.kind = kind
+    self.events[#self.events + 1] = e
+end
+
+function Game:_loadWave()
+    local wave = Waves[math.min(self.waveIndex, #Waves)]
+    for r = 1, Const.ROWS do
+        self.rows.speed[r] = wave.speed[r]
+    end
+end
+
+--------------------------------------------------------------------------
+-- Frame
+
+function Game:tick(input)
+    self.events = {}
+
+    if self.state == Game.STATE_TITLE then
+        if input.a then
+            self:_reset()
+            self.state = Game.STATE_PLAYING
+            self:_emit("start")
+        end
+    elseif self.state == Game.STATE_PLAYING then
+        self:_tickPlaying(input)
+    elseif self.state == Game.STATE_OVER then
+        if input.a then
+            self.state = Game.STATE_TITLE
+        end
+    end
+
+    return self.events
+end
+
+function Game:_tickPlaying(input)
+    -- Seesaw control: crank is primary, d-pad covers a docked crank.
+    -- d-pad fields are HELD, not edge-triggered -- steering is continuous.
+    if input.docked then
+        local dir = (input.right and 1 or 0) - (input.left and 1 or 0)
+        if dir ~= 0 then
+            self.seesaw:moveBy(dir * Const.DPAD_SPEED)
+        else
+            self.seesaw:settle()
+        end
+    else
+        self.seesaw:crank(input.crank or 0)
+    end
+
+    -- B flips which end is raised while a clown is in the air (Circus Atari's
+    -- red button). Free to press, but flipping under a falling clown is how
+    -- you turn a lined-up catch into a thud, so it prices itself.
+    if input.b and self.clown then
+        self.seesaw.up = -self.seesaw.up
+        self:_emit("tilt")
+    end
+
+    self.rows:update()
+
+    if not self.clown then
+        -- A calls the next clown: he dives off a side platform and the
+        -- player must slide the seesaw under him (arcade start rule).
+        if input.a then
+            local side = self.serveSide
+            self.serveSide = -side
+            local x = (side > 0) and (Const.SCREEN_W - Const.CLOWN_R)
+                                  or Const.CLOWN_R
+            self.clown = Clown.new(x, Const.PLATFORM_Y,
+                                   -side * Const.SERVE_VX, 0)
+            self.clown.dive = true      -- view hint: he is diving, not flying
+            self:_emit("serve", { side = side })
+        end
+        return
+    end
+
+    local c = self.clown
+    for _, side in ipairs(c:step()) do
+        self:_emit("bounce", { side = side })
+    end
+
+    self:_scorePops(self.rows:popAt(c.x, c.y))
+
+    if c:crossedPlank() then
+        local landing = self.seesaw:landing(c.x)
+        if landing == "launch" then
+            local vx, vy, outerness = self.seesaw:launch(c.x)
+            self.score = self.score + Const.CATCH_SCORE   -- ARCADE: 10/jump
+            -- The faller becomes the waiting clown; the partner flies from
+            -- the end the flip just raised (his old end).
+            local fromX = self.seesaw:upX()
+            self.clown = Clown.new(fromX, Const.SEESAW_Y - 2, vx, vy)
+            self:_emit("flip", { outerness = outerness, x = c.x,
+                                 score = Const.CATCH_SCORE })
+            return
+        elseif landing == "thud" then
+            -- On the plank but not the raised end: alive, but no launch and
+            -- no aim -- a weak straight rebound that wastes time.
+            c.y = Const.SEESAW_Y - 1
+            c.vy = -Const.LAUNCH_VY_MIN * 0.85
+            c.vx = c.vx * 0.4
+            c.dive = nil
+            self:_emit("thud")
+        end
+    end
+
+    if c:hitGround() then
+        self:_splat()
+    end
+end
+
+function Game:_scorePops(pops)
+    for _, p in ipairs(pops) do
+        local points = Const.POP_SCORE[p.row]
+        self.score = self.score + points
+        self:_emit("pop", { row = p.row, x = p.x, y = Const.ROW_Y[p.row],
+                            score = points })
+        if self.rows:count(p.row) == 0 then
+            self:_rowClear(p.row)
+        end
+    end
+end
+
+function Game:_rowClear(row)
+    -- ARCADE: the bonus is 10x the balloon value, and a fresh row instantly
+    -- replaces the old one.
+    local bonus = Const.ROW_BONUS[row]
+    self.score = self.score + bonus
+    self.rows:refillRow(row)
+    self:_emit("row_clear", { row = row, bonus = bonus })
+
+    -- Circus Atari: clearing the TOP row earns an extra clown, repeatably.
+    if row == 1 and self.lives < Const.LIVES_CAP then
+        self.lives = self.lives + 1
+        self:_emit("extra_clown", { lives = self.lives })
+    end
+
+    self.rowClears = self.rowClears + 1
+    local wave = 1 + math.floor(self.rowClears / Const.ESCALATE_EVERY)
+    if wave > self.waveIndex then
+        self.waveIndex = wave
+        self:_loadWave()
+        self:_emit("escalate", { wave = wave })
+    end
+end
+
+function Game:_splat()
+    -- The balloon field persists across a splat (no source documents a
+    -- reset, in either game).
+    local x = self.clown and self.clown.x or 0
+    self.lives = self.lives - 1
+    self.clown = nil
+    self:_emit("splat", { lives = self.lives, x = x })
+    if self.lives <= 0 then
+        self.state = Game.STATE_OVER
+        if self.score > self.best then
+            self.best = self.score
+            self:_emit("record")
+        end
+        self:_emit("gameover")
+    end
+end
