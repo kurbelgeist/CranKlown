@@ -171,14 +171,18 @@ section("pops, row bonus, extra clown, escalation")
 
 do
     local g = newGame()
-    -- Park a slow clown inside a bottom-row balloon.
-    local bx = g.rows:slotX(3, 1)
+    -- Park a slow clown inside a bottom-row balloon. Use a MID-FIELD slot:
+    -- at slot 1 (x = 0) the wall bounce shoves the clown to x = 14, from
+    -- where it legitimately grazes two balloons 25px apart and the counts
+    -- below stop meaning what they say.
     g.rows.speed = { 0, 0, 0 }
+    local bx = g.rows:slotX(3, 5)
     g.clown = Clown.new(bx, Const.ROW_Y[3], 0, -0.2)
     local ev = g:tick(NONE)
     local pop = has(ev, "pop")
     check(pop ~= nil, "overlapping a balloon pops it")
     eq(pop and pop.score, 20, "bottom row pays 20 (arcade)")
+    eq(g.popped, 1, "and the run's balloon count rises (results plate reads it)")
 end
 
 do -- row clear: bonus, instant refill, no extra clown for a lower row
@@ -230,15 +234,38 @@ do -- escalation: every ESCALATE_EVERY row clears loads the next wave
 end
 
 --------------------------------------------------------------------------
-section("docked steering")
+section("steering: both controls stay live")
 
 do
     local g = newGame()
     local x = g.seesaw.x
-    g:tick({ docked = true, right = true })
+    g:tick({ right = true })
     eq(g.seesaw.x, x + Const.DPAD_SPEED, "held right steers the plank")
-    g:tick({ docked = true, left = true })
+    g:tick({ left = true })
     eq(g.seesaw.x, x, "held left steers back")
+end
+
+do
+    -- The bug Kai reported: the d-pad used to be gated behind a DOCKED
+    -- crank, so one turn of the crank (which undocks it for the rest of the
+    -- run) killed the arrows permanently.
+    local g = newGame()
+    g:tick({ crank = Const.DEG_PER_PX * 20 })      -- use the crank first
+    local afterCrank = g.seesaw.x
+    g:tick({ right = true })
+    eq(g.seesaw.x, afterCrank + Const.DPAD_SPEED,
+       "the d-pad still steers after the crank has been used")
+
+    -- ...and the reverse: the crank must survive using the arrows.
+    local afterDpad = g.seesaw.x
+    g:tick({ crank = Const.DEG_PER_PX * 7 })
+    eq(g.seesaw.x, afterDpad + 7, "the crank still steers after the d-pad")
+
+    -- Both in the same frame is one combined move.
+    local before = g.seesaw.x
+    g:tick({ crank = Const.DEG_PER_PX * 6, right = true })
+    eq(g.seesaw.x, before + 6 + Const.DPAD_SPEED,
+       "crank and d-pad in one frame combine")
 end
 
 --------------------------------------------------------------------------

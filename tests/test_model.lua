@@ -91,15 +91,42 @@ do
     local s = Seesaw.new()
     near(s.x, Const.SCREEN_W / 2, 0.01, "starts centred")
 
-    s:crank(Const.DEG_PER_PX * 10)
+    s:steer(Const.DEG_PER_PX * 10, 0)
     near(s.x, Const.SCREEN_W / 2 + 10, 0.01, "10px worth of crank moves 10px")
     near(s.vel, 10, 0.01, "and the plank velocity is tracked")
 
-    s:crank(-Const.DEG_PER_PX * 10000)
+    s:steer(-Const.DEG_PER_PX * 10000, 0)
     near(s.x, Const.PLANK_W / 2, 0.01, "hard left pins at the wall")
-    s:crank(Const.DEG_PER_PX * 5)
+    near(s.vel, -(Const.SCREEN_W / 2 + 10 - Const.PLANK_W / 2), 0.01,
+        "vel is the ACTUAL movement, so a pinned plank adds no phantom aim")
+    s:steer(Const.DEG_PER_PX * 5, 0)
     near(s.x, Const.PLANK_W / 2 + 5, 0.01,
         "and moves immediately after -- clamping builds no dead zone")
+end
+
+do -- both controls at once, in one combined move
+    local s = Seesaw.new()
+    local x0 = s.x
+    s:steer(0, 1)
+    near(s.x, x0 + Const.DPAD_SPEED, 0.01, "the d-pad alone steers")
+
+    s = Seesaw.new()
+    x0 = s.x
+    s:steer(Const.DEG_PER_PX * 10, 1)
+    near(s.x, x0 + 10 + Const.DPAD_SPEED, 0.01,
+        "crank and d-pad in one frame sum into a single move")
+    near(s.vel, 10 + Const.DPAD_SPEED, 0.01,
+        "and vel holds the WHOLE frame's movement, not just the last input")
+
+    s = Seesaw.new()
+    x0 = s.x
+    s:steer(Const.DEG_PER_PX * Const.DPAD_SPEED, -1)
+    near(s.x, x0, 0.01, "opposing inputs cancel")
+    near(s.vel, 0, 0.01, "and leave no velocity")
+
+    s = Seesaw.new()
+    s:steer(0, 0)
+    near(s.vel, 0, 0.01, "a still frame zeroes the velocity")
 end
 
 do

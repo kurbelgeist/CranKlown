@@ -8,7 +8,6 @@
 import "CoreLibs/object"
 import "CoreLibs/graphics"
 import "CoreLibs/timer"
-import "CoreLibs/ui"
 
 import "constants"
 import "waves"
@@ -136,10 +135,6 @@ local function drawScene()
     if game.state == Game.STATE_OVER and overlay then
         Screens.gameOver(game, overlay.record)
     end
-
-    if game.state == Game.STATE_PLAYING and pd.isCrankDocked() then
-        pd.ui.crankIndicator:draw()
-    end
 end
 
 function pd.update()
@@ -154,11 +149,12 @@ function pd.update()
         return
     end
 
-    local docked = pd.isCrankDocked()
-
+    -- A docked crank reports no delta; the d-pad steers on its own and keeps
+    -- working whether the crank is docked or not. There is deliberately no
+    -- crank indicator: it covered the playfield, and with both controls
+    -- always live it was never telling the player anything they needed.
     local events = game:tick({
-        crank  = docked and 0 or crankDelta(),
-        docked = docked,
+        crank  = pd.isCrankDocked() and 0 or crankDelta(),
         left   = pd.buttonIsPressed(pd.kButtonLeft),
         right  = pd.buttonIsPressed(pd.kButtonRight),
         a      = pd.buttonJustPressed(pd.kButtonA),

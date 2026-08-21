@@ -26,22 +26,24 @@ function Seesaw.new()
     return self
 end
 
--- Degrees of crank this frame -> horizontal motion. Clamped so the plank
--- cannot leave the screen; overshoot must not build a dead zone, so the
--- position IS the accumulator (there is no separate angle store to windup).
-function Seesaw:crank(degrees)
-    self:moveBy(degrees / Const.DEG_PER_PX)
+-- One frame of steering, from BOTH controls at once: `degrees` of crank plus
+-- a d-pad direction in -1..1. Clamped so the plank cannot leave the screen;
+-- overshoot must not build a dead zone, so the position IS the accumulator
+-- (there is no separate angle store to wind up).
+--
+-- The two inputs are summed into a SINGLE moveBy, not applied one after the
+-- other, because `vel` is the launch-aim input: two calls would leave it
+-- holding only the second one's contribution.
+function Seesaw:steer(degrees, dpadDir)
+    self:moveBy((degrees or 0) / Const.DEG_PER_PX
+                + (dpadDir or 0) * Const.DPAD_SPEED)
 end
 
 function Seesaw:moveBy(px)
     local half = Const.PLANK_W / 2
     local nx = clamp(self.x + px, half, Const.SCREEN_W - half)
-    self.vel = nx - self.x
-    self.x = nx
-end
-
-function Seesaw:settle()
-    self.vel = 0
+    self.vel = nx - self.x   -- actual movement, so a plank pinned at a wall
+    self.x = nx              -- contributes no phantom aim to the next launch
 end
 
 -- Centre x of the raised end / lowered end.

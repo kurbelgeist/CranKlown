@@ -62,6 +62,106 @@ function Art.drawPlatforms(activeSide)
 end
 
 --------------------------------------------------------------------------
+-- Marquee ornament: the game's signature, shared by the title and the
+-- results banner so the two screens read as one designed object.
+--
+-- Ink density carries value throughout CranKlown -- solid black is worth
+-- most, 50% dither next, outline least (that is the balloon scoring table,
+-- 100/50/20). The ornament follows the same rule: a lit bulb is solid, an
+-- unlit one is an outline.
+
+-- Bulbs around the outside of a rect, alternating lit/unlit and stepping one
+-- position every few frames so the lights chase. `allLit` overrides for a
+-- celebration -- that is the whole record treatment, rather than a second
+-- ornament competing with this one.
+-- Bulbs ring the OUTSIDE of the frame, offset clear of it. Sitting them on
+-- the border put them in the same band as the awning stripes and the two
+-- ornaments turned into a jumble.
+-- The bulbs arch over the top and run down both sides, stopping short of the
+-- bottom, where the scalloped cloth hangs -- bulbs there merged with the
+-- fringe into one black band.
+--
+-- The points are walked around the PERIMETER in order (top left-to-right,
+-- down the right, up the left) so that neighbouring bulbs are adjacent in
+-- the list. Building them as top/bottom pairs instead gave every bulb on an
+-- edge the same parity, so the whole top row lit and unlit together and the
+-- chase could not travel.
+function Art.bulbs(x, y, w, h, phase, allLit)
+    local off = 6
+    x, y, w, h = x - off, y - off, w + off * 2, h + off * 2
+    -- Dense enough to read as a ring of lights. At a 17px pitch they looked
+    -- like scattered dots, which is worse than no ornament at all.
+    local nx = math.max(3, math.floor(w / 13))
+    local ny = math.max(2, math.floor(h / 13))
+    local sx, sy = w / nx, h / ny
+
+    local pts = {}
+    for i = ny - 1, 1, -1 do pts[#pts + 1] = { x, y + i * sy } end
+    for i = 0, nx do pts[#pts + 1] = { x + i * sx, y } end
+    for i = 1, ny - 1 do pts[#pts + 1] = { x + w, y + i * sy } end
+
+    for i, p in ipairs(pts) do
+        local lit = allLit or ((i + (phase or 0)) % 2 == 0)
+        gfx.setColor(gfx.kColorWhite)
+        gfx.fillCircleAtPoint(p[1], p[2], 3)   -- knock a hole in the ground
+        gfx.setColor(gfx.kColorBlack)
+        if lit then
+            gfx.fillCircleAtPoint(p[1], p[2], 3)
+        else
+            gfx.drawCircleAtPoint(p[1], p[2], 3)
+        end
+    end
+end
+
+-- Text rendered into an image and blown up, because the Playdate's system
+-- fonts do not scale. The results screen needs a real size jump between the
+-- score and the stats under it -- drawn at the same size, the "hierarchy"
+-- was imaginary.
+function Art.bigText(text, cx, y, scale)
+    local w, h = gfx.getTextSize(text)
+    local img = gfx.image.new(w, h)
+    gfx.pushContext(img)
+    gfx.drawText(text, 0, 0)
+    gfx.popContext()
+    img:drawScaled(cx - (w * scale) // 2, y, scale)
+end
+
+-- A fringe of scallops hanging below an edge -- the same shape the big top's
+-- canopy uses in drawBackdrop, so the marquee and the results banner read as
+-- cloth belonging to the same tent.
+-- Count is derived from the width, not passed in: fat scallops on a wide
+-- banner read as a solid black bar rather than cloth.
+function Art.scallops(x, y, w)
+    gfx.setColor(gfx.kColorBlack)
+    local count = math.max(4, math.floor(w / 16))
+    local sw = w / count
+    for i = 0, count - 1 do
+        gfx.fillEllipseInRect(x + i * sw, y - 3, sw, 7)
+    end
+end
+
+-- An admission ticket: a plate with a dashed tear line near each end. Used
+-- for the start prompt instead of the portfolio's default blinking "Press A
+-- to Start" line -- five siblings already use that, so it reads as neutral,
+-- while a ticket is an artifact from this game's own world.
+--
+-- The first version bit semicircular notches out of the ends, but against a
+-- white ground a white circle reads as a bump stuck ON the ticket rather
+-- than a bite taken out of it. Tear lines say "ticket" unambiguously at this
+-- size and cost two dashed strokes.
+function Art.ticket(x, y, w, h)
+    gfx.setColor(gfx.kColorWhite)
+    gfx.fillRect(x, y, w, h)
+    gfx.setColor(gfx.kColorBlack)
+    gfx.drawRect(x, y, w, h)
+    for _, tx in ipairs({ x + 12, x + w - 12 }) do
+        for dy = 3, h - 3, 4 do
+            gfx.fillRect(tx, y + dy, 1, 2)
+        end
+    end
+end
+
+--------------------------------------------------------------------------
 -- Balloons
 
 -- A balloon straddling the wrap seam is drawn twice, once per edge, so one

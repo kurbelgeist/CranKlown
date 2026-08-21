@@ -38,6 +38,7 @@ function Game:_reset()
     self.lives = Const.LIVES
     self.waveIndex = 1
     self.rowClears = 0
+    self.popped = 0         -- balloons burst this run; read by the results plate
     self.serveSide = 1              -- 1 = the platform on the right
     self.events = {}
     self:_loadWave()
@@ -80,18 +81,14 @@ function Game:tick(input)
 end
 
 function Game:_tickPlaying(input)
-    -- Seesaw control: crank is primary, d-pad covers a docked crank.
-    -- d-pad fields are HELD, not edge-triggered -- steering is continuous.
-    if input.docked then
-        local dir = (input.right and 1 or 0) - (input.left and 1 or 0)
-        if dir ~= 0 then
-            self.seesaw:moveBy(dir * Const.DPAD_SPEED)
-        else
-            self.seesaw:settle()
-        end
-    else
-        self.seesaw:crank(input.crank or 0)
-    end
+    -- Seesaw control: BOTH inputs are live every frame. The crank is primary
+    -- and the d-pad always works alongside it -- gating the d-pad on a docked
+    -- crank meant that the moment you turned the crank (which undocks it for
+    -- the rest of the run) the arrows went dead for good. Reported as a bug,
+    -- and it was one. d-pad fields are HELD, not edge-triggered: steering is
+    -- continuous.
+    local dir = (input.right and 1 or 0) - (input.left and 1 or 0)
+    self.seesaw:steer(input.crank or 0, dir)
 
     -- B flips which end is raised while a clown is in the air (Circus Atari's
     -- red button). Free to press, but flipping under a falling clown is how
@@ -158,6 +155,7 @@ function Game:_scorePops(pops)
     for _, p in ipairs(pops) do
         local points = Const.POP_SCORE[p.row]
         self.score = self.score + points
+        self.popped = self.popped + 1
         self:_emit("pop", { row = p.row, x = p.x, y = Const.ROW_Y[p.row],
                             score = points })
         if self.rows:count(p.row) == 0 then

@@ -14,8 +14,22 @@ local function record(name)
     end
 end
 
+local imageObj = {}
+imageObj.__index = imageObj
+function imageObj:draw(x, y)
+    recorded[#recorded + 1] = { name = "image:draw", args = { x, y } }
+end
+function imageObj:drawScaled(x, y, scale)
+    -- Recorded as a rect so the off-screen guard can measure it like any
+    -- other primitive.
+    recorded[#recorded + 1] = { name = "fillRect",
+        args = { x, y, self.w * scale, self.h * scale } }
+end
+
 local gfx = {
     kColorBlack = "black", kColorWhite = "white", kColorXOR = "xor",
+    pushContext = record("pushContext"),
+    popContext = record("popContext"),
     kDrawModeFillWhite = "fillwhite", kDrawModeCopy = "copy",
     setColor = record("setColor"),
     setBackgroundColor = record("setBackgroundColor"),
@@ -49,6 +63,9 @@ gfx.font = {
 }
 gfx.getSystemFont = function() return setmetatable({}, fontObj) end
 gfx.setFont = record("setFont")
+gfx.image = {
+    new = function(w, h) return setmetatable({ w = w, h = h }, imageObj) end,
+}
 
 local synth = {}
 synth.__index = synth
@@ -73,7 +90,6 @@ playdate = {
             if fn then fn(false); fn(true) end
         end }
     end,
-    ui = { crankIndicator = { draw = record("crankIndicator") } },
     -- performAfterDelay runs the callback IMMEDIATELY here, so every note of
     -- a sequenced fanfare is proven reachable and well-formed.
     timer = {
@@ -187,8 +203,29 @@ do
     end
     g.best = 12340
     run("title renders with a best", function() Screens.title(g) end)
-    run("game-over plate renders", function() Screens.gameOver(g, false) end)
+    g.score, g.popped, g.rowClears, g.waveIndex = 4155, 47, 3, 2
+    local over = run("game-over plate renders",
+                     function() Screens.gameOver(g, false) end)
     run("game-over plate renders a record", function() Screens.gameOver(g, true) end)
+
+    -- The results plate's bands were eyeballed once and the BEST line landed
+    -- straight through the middle stat's value, with the prompt on top of
+    -- that. Each band must clear the one above it.
+    local yOf = {}
+    for _, c in ipairs(over) do
+        if c.name == "drawText" then
+            local t, ty = c.args[1], c.args[3]
+            if t == "47" then yOf.statValue = ty end
+            if type(t) == "string" and t:match("^BEST") then yOf.best = ty end
+            if t == "A  AGAIN" then yOf.prompt = ty end
+        end
+    end
+    check(yOf.statValue and yOf.best and yOf.best >= yOf.statValue + 14,
+          "the BEST line clears the stat values",
+          ("stat %s, best %s"):format(tostring(yOf.statValue), tostring(yOf.best)))
+    check(yOf.best and yOf.prompt and yOf.prompt >= yOf.best + 12,
+          "the prompt clears the BEST line",
+          ("best %s, prompt %s"):format(tostring(yOf.best), tostring(yOf.prompt)))
 
     g.state = Game.STATE_PLAYING
     local log = run("HUD renders", function() Hud.draw(g) end)
