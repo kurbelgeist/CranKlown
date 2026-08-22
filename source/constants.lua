@@ -88,8 +88,15 @@ Const.LIVES      = 5
 Const.LIVES_CAP  = 9
 
 -- Difficulty ramps continuously (ARCADE: "speed increases progressively"):
--- every N row clears advances a wave, which loads faster row speeds.
+-- every N row clears advances a wave, which loads faster row speeds and a
+-- higher time scale.
 Const.ESCALATE_EVERY = 3
+
+-- Beyond the last authored wave the time scale keeps creeping, so the game
+-- eventually outruns anyone and the wave number always corresponds to real
+-- difficulty. Capped so the physics stay sane at the far end.
+Const.OVERTIME_STEP  = 0.03
+Const.MAX_TIME_SCALE = 3.0
 
 -- Feedback tiers: ONE table drives shake, hit-stop and note count together
 -- (CrankStax rule -- channels escalating at different thresholds read as

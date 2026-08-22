@@ -39,6 +39,7 @@ function Game:_reset()
     self.waveIndex = 1
     self.rowClears = 0
     self.popped = 0         -- balloons burst this run; read by the results plate
+    self.timeScale = 1      -- overwritten by _loadWave below
     self.serveSide = 1              -- 1 = the platform on the right
     self.events = {}
     self:_loadWave()
@@ -54,6 +55,20 @@ function Game:_loadWave()
     local wave = Waves[math.min(self.waveIndex, #Waves)]
     for r = 1, Const.ROWS do
         self.rows.speed[r] = wave.speed[r]
+    end
+    -- Applied to the NEXT clown, not the one already in the air: changing
+    -- gravity mid-flight would drop him short of a catch he had already
+    -- lined up.
+    self.timeScale = wave.scale
+
+    -- Past the authored table the speed keeps creeping up. Without this the
+    -- difficulty plateaus at the last wave while the counter keeps climbing,
+    -- so a player who never misses is never beaten and the number on the HUD
+    -- stops meaning anything -- a bot ran to wave 178 that way.
+    if self.waveIndex > #Waves then
+        local over = self.waveIndex - #Waves
+        self.timeScale = math.min(wave.scale * (1 + Const.OVERTIME_STEP) ^ over,
+                                  Const.MAX_TIME_SCALE)
     end
 end
 
@@ -108,8 +123,9 @@ function Game:_tickPlaying(input)
             self.serveSide = -side
             local x = (side > 0) and (Const.SCREEN_W - Const.CLOWN_R)
                                   or Const.CLOWN_R
+            local k = self.timeScale
             self.clown = Clown.new(x, Const.PLATFORM_Y,
-                                   -side * Const.SERVE_VX, 0)
+                                   -side * Const.SERVE_VX * k, 0, k)
             self.clown.dive = true      -- view hint: he is diving, not flying
             self:_emit("serve", { side = side })
         end
@@ -131,7 +147,8 @@ function Game:_tickPlaying(input)
             -- The faller becomes the waiting clown; the partner flies from
             -- the end the flip just raised (his old end).
             local fromX = self.seesaw:upX()
-            self.clown = Clown.new(fromX, Const.SEESAW_Y - 2, vx, vy)
+            local k = self.timeScale
+            self.clown = Clown.new(fromX, Const.SEESAW_Y - 2, vx * k, vy * k, k)
             self:_emit("flip", { outerness = outerness, x = c.x,
                                  score = Const.CATCH_SCORE })
             return
@@ -142,12 +159,15 @@ function Game:_tickPlaying(input)
             -- horizontal speed: a motionless clown in the wall band the
             -- raised end cannot reach bounces in a single column forever,
             -- scoring nothing and never even dying. See Const.THUD_KICK.
+            -- Every velocity here rides the clown's own time scale, so a
+            -- thud at wave 16 rebounds as briskly as the rest of that wave.
+            local k = c.scale
             c.y = Const.SEESAW_Y - 1
-            c.vy = -Const.LAUNCH_VY_MIN * 0.85
+            c.vy = -Const.LAUNCH_VY_MIN * 0.85 * k
             local inward = (c.x < Const.SCREEN_W / 2) and 1 or -1
-            local vx = c.vx * Const.THUD_DAMP + inward * Const.THUD_KICK
-            if math.abs(vx) < Const.THUD_MIN then
-                vx = inward * Const.THUD_MIN
+            local vx = c.vx * Const.THUD_DAMP + inward * Const.THUD_KICK * k
+            if math.abs(vx) < Const.THUD_MIN * k then
+                vx = inward * Const.THUD_MIN * k
             end
             c.vx = vx
             c.dive = nil

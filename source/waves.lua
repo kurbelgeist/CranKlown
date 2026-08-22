@@ -2,12 +2,20 @@
 -- Run `python3 build_waves.py` after editing the wave table.
 
 Waves = {
-    { speed = { 0.9, 0.7, 0.5 } },
-    { speed = { 1.1, 0.8, 0.6 } },
-    { speed = { 1.3, 1, 0.7 } },
-    { speed = { 1.6, 1.2, 0.8 } },
-    { speed = { 1.9, 1.4, 1 } },
-    { speed = { 2.2, 1.7, 1.2 } },
-    { speed = { 2.6, 2, 1.4 } },
-    { speed = { 3, 2.3, 1.7 } },
+    { speed = { 0.9, 0.7, 0.5 }, scale = 1 },
+    { speed = { 1.1, 0.8, 0.6 }, scale = 1.04 },
+    { speed = { 1.3, 1, 0.7 }, scale = 1.08 },
+    { speed = { 1.6, 1.2, 0.8 }, scale = 1.12 },
+    { speed = { 1.9, 1.4, 1 }, scale = 1.17 },
+    { speed = { 2.2, 1.7, 1.2 }, scale = 1.22 },
+    { speed = { 2.6, 2, 1.4 }, scale = 1.27 },
+    { speed = { 3, 2.3, 1.7 }, scale = 1.32 },
+    { speed = { 3.4, 2.6, 1.9 }, scale = 1.38 },
+    { speed = { 3.8, 2.9, 2.1 }, scale = 1.44 },
+    { speed = { 4.2, 3.2, 2.3 }, scale = 1.5 },
+    { speed = { 4.6, 3.5, 2.5 }, scale = 1.57 },
+    { speed = { 5, 3.8, 2.7 }, scale = 1.64 },
+    { speed = { 5.4, 4.1, 2.9 }, scale = 1.71 },
+    { speed = { 5.8, 4.4, 3.1 }, scale = 1.79 },
+    { speed = { 6.2, 4.7, 3.3 }, scale = 1.87 },
 }

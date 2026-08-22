@@ -7,12 +7,16 @@ hand. Exits non-zero on any violation so a bad table cannot ship silently.
 
 Rules enforced:
   - at least 4 waves
-  - every wave has exactly 3 positive speeds (top, middle, bottom row)
+  - every wave has 3 positive row speeds (top, middle, bottom) and a time scale
   - total speed strictly increases wave over wave (difficulty must ramp)
   - the top row is the strictly fastest row of every wave (it is worth the
     most and must stay the hardest target)
   - no single-wave jump of more than 35% in total speed (a spike that big
     reads as unfair, not hard)
+  - the time scale starts at exactly 1.0, never decreases, and never jumps
+    more than 12% in one wave. It is the only dial that can actually threaten
+    the player, so a mistake here is the difference between a game that ends
+    and one that does not.
 """
 
 import sys
@@ -24,6 +28,7 @@ OUT = ROOT / "source" / "waves.lua"
 
 MIN_WAVES = 4
 MAX_JUMP = 1.35
+MAX_SCALE_JUMP = 1.12
 
 
 def fail(msg):
@@ -38,34 +43,44 @@ def parse(path):
         if not line:
             continue
         parts = line.split()
-        if len(parts) != 3:
-            fail(f"line {lineno}: expected 3 speeds, got {len(parts)}")
+        if len(parts) != 4:
+            fail(f"line {lineno}: expected 3 row speeds and a time scale, "
+                 f"got {len(parts)} value(s)")
         try:
-            speeds = [float(p) for p in parts]
+            values = [float(p) for p in parts]
         except ValueError:
-            fail(f"line {lineno}: non-numeric speed in {parts!r}")
-        if any(s <= 0 for s in speeds):
-            fail(f"line {lineno}: speeds must be positive, got {speeds}")
-        waves.append(speeds)
+            fail(f"line {lineno}: non-numeric value in {parts!r}")
+        if any(v <= 0 for v in values):
+            fail(f"line {lineno}: every value must be positive, got {values}")
+        waves.append(values)
     return waves
 
 
 def validate(waves):
     if len(waves) < MIN_WAVES:
         fail(f"need at least {MIN_WAVES} waves, got {len(waves)}")
-    prev_total = 0.0
-    for n, speeds in enumerate(waves, 1):
-        top, mid, bot = speeds
+    prev_total, prev_scale = 0.0, 0.0
+    for n, (top, mid, bot, scale) in enumerate(waves, 1):
+        rows = [top, mid, bot]
         if not (top > mid and top > bot):
-            fail(f"wave {n}: top row must be the strictly fastest, got {speeds}")
-        total = sum(speeds)
+            fail(f"wave {n}: top row must be the strictly fastest, got {rows}")
+        total = sum(rows)
         if total <= prev_total:
             fail(f"wave {n}: total speed {total:.2f} does not increase "
                  f"over {prev_total:.2f}")
         if prev_total > 0 and total > prev_total * MAX_JUMP:
             fail(f"wave {n}: total speed jumps {total / prev_total:.2f}x "
                  f"(max {MAX_JUMP}x)")
-        prev_total = total
+
+        if n == 1 and abs(scale - 1.0) > 1e-9:
+            fail(f"wave 1 time scale must be exactly 1.0, got {scale}")
+        if scale < prev_scale:
+            fail(f"wave {n}: time scale {scale} drops below {prev_scale}")
+        if prev_scale > 0 and scale > prev_scale * MAX_SCALE_JUMP:
+            fail(f"wave {n}: time scale jumps {scale / prev_scale:.3f}x "
+                 f"(max {MAX_SCALE_JUMP}x)")
+
+        prev_total, prev_scale = total, scale
 
 
 def emit(waves):
@@ -75,9 +90,9 @@ def emit(waves):
         "",
         "Waves = {",
     ]
-    for speeds in waves:
-        s = ", ".join(f"{v:g}" for v in speeds)
-        lines.append(f"    {{ speed = {{ {s} }} }},")
+    for top, mid, bot, scale in waves:
+        s = ", ".join(f"{v:g}" for v in (top, mid, bot))
+        lines.append(f"    {{ speed = {{ {s} }}, scale = {scale:g} }},")
     lines.append("}")
     return "\n".join(lines) + "\n"
 

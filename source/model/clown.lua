@@ -8,10 +8,16 @@
 Clown = {}
 Clown.__index = Clown
 
-function Clown.new(x, y, vx, vy)
+-- `scale` is the wave's time scale k. Gravity goes up by k*k while every
+-- velocity handed in has already been multiplied by k, which leaves the
+-- trajectory's shape and apex identical and makes the whole flight happen k
+-- times faster. That is what lets later waves threaten the player without
+-- putting the top row of balloons out of reach.
+function Clown.new(x, y, vx, vy, scale)
     local self = setmetatable({}, Clown)
     self.x, self.y = x, y
     self.vx, self.vy = vx or 0, vy or 0
+    self.scale = scale or 1
     self.prev_y = y
     return self
 end
@@ -21,7 +27,7 @@ end
 function Clown:step()
     local bounces = {}
     self.prev_y = self.y
-    self.vy = self.vy + Const.GRAVITY
+    self.vy = self.vy + Const.GRAVITY * self.scale * self.scale
     self.x = self.x + self.vx
     self.y = self.y + self.vy
 

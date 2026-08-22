@@ -2,6 +2,7 @@
 -- No playdate stub needed -- the model is plain Lua (house rule).
 
 dofile("source/constants.lua")
+dofile("source/waves.lua")
 dofile("source/model/rows.lua")
 dofile("source/model/seesaw.lua")
 dofile("source/model/clown.lua")
@@ -230,6 +231,48 @@ do -- reachability: the tuned launch speeds actually reach their rows.
                                            Const.ROW_Y[3] + reach))
     check(apex(-Const.LAUNCH_VY_MIN) > Const.ROW_Y[2],
         "but an inner launch cannot reach the middle row -- the lever arm matters")
+end
+
+do
+    -- The wave time scale multiplies gravity by k*k and every velocity by k,
+    -- which must leave the apex EXACTLY where it was: if it did not, the top
+    -- row would drift out of reach at speed and the scoring hierarchy would
+    -- quietly invert. Checked at every authored wave, not just the extremes.
+    local function apexAt(vy0, k)
+        local c = Clown.new(200, Const.SEESAW_Y - 2, 0, vy0 * k, k)
+        local top = c.y
+        for _ = 1, 2000 do
+            c:step()
+            if c.y < top then top = c.y end
+            if c.vy > 0 then break end
+        end
+        return top
+    end
+
+    local base = apexAt(-Const.LAUNCH_VY_MAX, 1)
+    local reach = Const.BALLOON_R + Const.CLOWN_R
+    for i, wave in ipairs(Waves) do
+        local a = apexAt(-Const.LAUNCH_VY_MAX, wave.scale)
+        check(math.abs(a - base) <= 2.5,
+            ("wave %d (k=%.2f) keeps the tip-launch apex"):format(i, wave.scale),
+            ("apex %.1f vs %.1f"):format(a, base))
+        check(a <= Const.ROW_Y[1] + reach,
+            ("wave %d still reaches the top row"):format(i))
+    end
+
+    -- ...and the flight really is faster, or the scale is decorative.
+    local function airtime(k)
+        local c = Clown.new(200, Const.SEESAW_Y - 2, 0, -Const.LAUNCH_VY_MAX * k, k)
+        for f = 1, 2000 do
+            c:step()
+            if c:crossedPlank() then return f end
+        end
+        return 2000
+    end
+    local slow, fast = airtime(1), airtime(Waves[#Waves].scale)
+    check(fast < slow * 0.75,
+        "the last wave gives markedly less time to react",
+        ("%d frames vs %d"):format(fast, slow))
 end
 
 --------------------------------------------------------------------------

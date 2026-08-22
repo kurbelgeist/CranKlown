@@ -220,6 +220,26 @@ do -- top row clear: extra clown, capped
     eq(g.lives, Const.LIVES_CAP, "lives capped")
 end
 
+do -- past the authored table the game must keep getting faster
+    local g = newGame()
+    eq(g.timeScale, Waves[1].scale, "wave 1 runs at the authored scale")
+
+    g.waveIndex = #Waves
+    g:_loadWave()
+    local atLast = g.timeScale
+    eq(atLast, Waves[#Waves].scale, "the last authored wave uses its own scale")
+
+    g.waveIndex = #Waves + 1
+    g:_loadWave()
+    check(g.timeScale > atLast,
+          "the wave after the table is faster still -- difficulty never plateaus",
+          ("%s vs %s"):format(g.timeScale, atLast))
+
+    g.waveIndex = #Waves + 500
+    g:_loadWave()
+    eq(g.timeScale, Const.MAX_TIME_SCALE, "but it is capped so the physics stay sane")
+end
+
 do -- escalation: every ESCALATE_EVERY row clears loads the next wave
     local g = newGame()
     g.rows.speed = { 0, 0, 0 }
