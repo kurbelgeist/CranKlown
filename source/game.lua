@@ -137,10 +137,19 @@ function Game:_tickPlaying(input)
             return
         elseif landing == "thud" then
             -- On the plank but not the raised end: alive, but no launch and
-            -- no aim -- a weak straight rebound that wastes time.
+            -- no aim -- a weak rebound that wastes time. It always sends him
+            -- back toward mid-field, and never leaves him with zero
+            -- horizontal speed: a motionless clown in the wall band the
+            -- raised end cannot reach bounces in a single column forever,
+            -- scoring nothing and never even dying. See Const.THUD_KICK.
             c.y = Const.SEESAW_Y - 1
             c.vy = -Const.LAUNCH_VY_MIN * 0.85
-            c.vx = c.vx * 0.4
+            local inward = (c.x < Const.SCREEN_W / 2) and 1 or -1
+            local vx = c.vx * Const.THUD_DAMP + inward * Const.THUD_KICK
+            if math.abs(vx) < Const.THUD_MIN then
+                vx = inward * Const.THUD_MIN
+            end
+            c.vx = vx
             c.dive = nil
             self:_emit("thud")
         end

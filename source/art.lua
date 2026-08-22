@@ -226,7 +226,13 @@ end
 
 -- pose: "fly" (limbs out), "stand" (waiting on the plank), "dive" (arms
 -- forward, the serve), "splat" (flat).
+--
+-- Culled when wholly off-screen: the plank now travels by its raised end, so
+-- its lowered end -- and the clown waiting on it -- can sit past the wall,
+-- and off-screen primitives make the firmware log an "inverted rect" every
+-- frame.
 function Art.drawClown(x, y, pose, vx)
+    if x + 8 < 0 or x - 8 >= Const.SCREEN_W then return end
     gfx.setColor(gfx.kColorBlack)
     if pose == "splat" then
         gfx.fillEllipseInRect(x - 8, y - 3, 16, 6)
@@ -281,9 +287,15 @@ function Art.drawSeesaw(seesaw, waiting)
     gfx.fillRect(lx, ly - 2, Const.END_W, 2)
     gfx.fillRect(rx - Const.END_W, ry - 2, Const.END_W, 2)
 
+    -- The waiting clown stands on the LOWERED end, which now hangs past the
+    -- wall when the plank is pinned. Drawn only when the whole figure fits:
+    -- a partly-off clown still puts individual limbs and his head wholly
+    -- off-screen, and each one costs a firmware warning every frame.
     if waiting then
         local wx = seesaw:downX()
-        local wy = (wx < seesaw.x) and ly or ry
-        Art.drawClown(wx, wy - 8, "stand")
+        if wx >= 10 and wx <= Const.SCREEN_W - 10 then
+            local wy = (wx < seesaw.x) and ly or ry
+            Art.drawClown(wx, wy - 8, "stand")
+        end
     end
 end

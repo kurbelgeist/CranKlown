@@ -185,6 +185,7 @@ run("seesaw renders both tilts, with and without a waiter", function()
     Art.drawSeesaw(s, false)
 end)
 
+
 print("== screens and hud")
 do
     local g = Game.new(function(a) return a end)
@@ -389,6 +390,21 @@ do
         local log = run("wipe frame " .. i, function() Fx.drawWipe() end)
         assertOnScreen(log, "wipe frame " .. i .. " draws nothing off-screen")
         Fx.advance()
+    end
+
+    -- The plank now travels by its raised end, so its far end hangs off the
+    -- screen at the extremes. Nothing it draws may end up wholly off-screen.
+    for _, dir in ipairs({ -999, 999 }) do
+        for _, up in ipairs({ 1, -1 }) do
+            local s = Seesaw.new()
+            s.up = up
+            s:moveBy(dir)
+            local side = dir < 0 and "left" or "right"
+            local log = run(("seesaw at the %s wall, up=%d"):format(side, up),
+                function() Art.drawSeesaw(s, true) end)
+            assertOnScreen(log, ("seesaw at the %s wall (up=%d) stays on screen")
+                :format(side, up))
+        end
     end
 
     -- A burst on an edge balloon throws its ticks past the wall.

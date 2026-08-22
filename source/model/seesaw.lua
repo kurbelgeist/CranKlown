@@ -39,9 +39,18 @@ function Seesaw:steer(degrees, dpadDir)
                 + (dpadDir or 0) * Const.DPAD_SPEED)
 end
 
+-- The plank travels by its RAISED END, not its centre: it may slide a lever
+-- arm past each wall, letting its far end hang off-screen.
+--
+-- Clamping the centre at PLANK_W/2 meant the raised end could never get
+-- within 51px of a wall, so a clown in those bands could only ever thud. Now
+-- the correctly-oriented end covers the full width, and the wrong
+-- orientation's dead band is a fifth of what it was -- which B still clears.
 function Seesaw:moveBy(px)
-    local half = Const.PLANK_W / 2
-    local nx = clamp(self.x + px, half, Const.SCREEN_W - half)
+    -- Centre stops half an end-zone from each wall, which is exactly far
+    -- enough that the outward-facing raised end's catch zone reaches x = 0.
+    local lo = Const.END_W / 2
+    local nx = clamp(self.x + px, lo, Const.SCREEN_W - lo)
     self.vel = nx - self.x   -- actual movement, so a plank pinned at a wall
     self.x = nx              -- contributes no phantom aim to the next launch
 end

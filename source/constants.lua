@@ -54,6 +54,16 @@ Const.LAUNCH_VY_MAX  = 6.9          -- tip catch: reaches the top row
 Const.SEESAW_VX_GAIN = 0.55
 Const.AIM_GAIN       = 0.16
 
+-- A thud (landing on the flat of the plank) is a weak rebound with no
+-- launch. It must still impart horizontal motion: the old rule multiplied vx
+-- by 0.4, which decays to exactly zero after a few bounces, and a clown with
+-- vx = 0 inside a band the raised end cannot reach bounces in one column
+-- forever -- alive, unable to score, and unable to die. The kick points back
+-- toward mid-field, which is also where the plank can do something with him.
+Const.THUD_DAMP = 0.4
+Const.THUD_KICK = 0.9
+Const.THUD_MIN  = 0.6   -- floor on |vx|, so the two terms can never cancel
+
 -- Falling too fast into the plank is still a catch -- the seesaw is a spring,
 -- not a floor -- but a clown that misses the plank entirely splats.
 Const.GROUND_Y = 232

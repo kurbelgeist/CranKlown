@@ -269,6 +269,64 @@ do
 end
 
 --------------------------------------------------------------------------
+section("soft-lock: a clown can never bounce in one column forever")
+
+do
+    -- The exact state a two-hour probe froze in: clown pinned against the
+    -- left wall with NO horizontal speed, plank pinned at its leftmost with
+    -- the raised end pointing away from him. He thudded, rebounded straight
+    -- up into an empty column, and repeated -- alive, scoring nothing, and
+    -- unable to die, so the run could not even end. Reproduced here with a
+    -- player who never steers and never presses B.
+    local g = newGame()
+    g.seesaw.x = 0
+    g.seesaw:moveBy(-999)           -- pin it as far left as it will go
+    g.seesaw.up = 1                 -- raised end pointing AWAY from the wall
+    g.clown = Clown.new(8, Const.SEESAW_Y - 4, 0, 3)
+
+    local startX, freed, thuds = g.clown.x, false, 0
+    for _ = 1, 900 do               -- 30 seconds
+        for _, e in ipairs(g:tick(NONE)) do
+            if e.kind == "thud" then thuds = thuds + 1 end
+        end
+        if not g.clown then freed = true break end          -- launched or lost
+        if math.abs(g.clown.x - startX) > 40 then freed = true break end
+    end
+    check(thuds > 0, "the trap state does still produce thuds", "thuds = " .. thuds)
+    check(freed, "a clown pinned at the wall always works his way out")
+end
+
+do -- a thud must never leave the clown with no horizontal speed
+    for _, vx0 in ipairs({ 0, 2.25, -2.25, 0.5, -4 }) do
+        local g = newGame()
+        g.seesaw.x = Const.SCREEN_W / 2
+        g.clown = Clown.new(g.seesaw.x, Const.SEESAW_Y - 2, vx0, 3)
+        for _ = 1, 6 do
+            g:tick(NONE)
+            if not g.clown then break end
+        end
+        check(g.clown == nil or math.abs(g.clown.vx) >= Const.THUD_MIN - 0.001,
+              "a thud from vx=" .. vx0 .. " leaves real horizontal speed",
+              g.clown and ("vx = " .. g.clown.vx) or "clown gone")
+    end
+end
+
+do -- the correctly-oriented raised end must cover the whole playfield
+    local s = Seesaw.new()
+    s.up = -1                       -- left end raised, reaching for the wall
+    s:moveBy(-999)
+    check(s:landing(Const.CLOWN_R) == "launch",
+          "a clown at the left wall is catchable when the plank faces him",
+          "raised end at " .. s:upX())
+
+    s = Seesaw.new()
+    s.up = 1
+    s:moveBy(999)
+    check(s:landing(Const.SCREEN_W - Const.CLOWN_R) == "launch",
+          "and the same at the right wall")
+end
+
+--------------------------------------------------------------------------
 section("autopilot: a pursuit player survives and scores")
 
 do

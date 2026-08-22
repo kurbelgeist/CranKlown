@@ -95,12 +95,17 @@ do
     near(s.x, Const.SCREEN_W / 2 + 10, 0.01, "10px worth of crank moves 10px")
     near(s.vel, 10, 0.01, "and the plank velocity is tracked")
 
+    -- The plank travels by its raised END, so the centre comes within half
+    -- an end-zone of the wall and the far end hangs off-screen. Clamping the
+    -- centre at PLANK_W/2 left a 51px band at each wall that the raised end
+    -- could never reach, where a clown could only ever thud.
+    local WALL <const> = Const.END_W / 2
     s:steer(-Const.DEG_PER_PX * 10000, 0)
-    near(s.x, Const.PLANK_W / 2, 0.01, "hard left pins at the wall")
-    near(s.vel, -(Const.SCREEN_W / 2 + 10 - Const.PLANK_W / 2), 0.01,
+    near(s.x, WALL, 0.01, "hard left pins at the wall")
+    near(s.vel, -(Const.SCREEN_W / 2 + 10 - WALL), 0.01,
         "vel is the ACTUAL movement, so a pinned plank adds no phantom aim")
     s:steer(Const.DEG_PER_PX * 5, 0)
-    near(s.x, Const.PLANK_W / 2 + 5, 0.01,
+    near(s.x, WALL + 5, 0.01,
         "and moves immediately after -- clamping builds no dead zone")
 end
 
