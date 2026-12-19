@@ -137,7 +137,17 @@ local function drawScene()
     end
 end
 
+function pd.gameWillResume()
+    -- The crank may have turned while the system menu was open.
+    lastCrank = pd.getCrankPosition()
+end
+
 function pd.update()
+    -- Read the crank EVERY frame so lastCrank never goes stale; the delta is
+    -- then dropped while docked or in hit-stop. Reading it only when used let
+    -- the first frame after undocking or a hit-stop apply up to +-180 degrees.
+    local crank = crankDelta()
+
     -- Hit-stop: hold the world so a big clear is actually seen before play
     -- moves on. Input is skipped for those frames on purpose -- the pause IS
     -- the feedback.
@@ -154,7 +164,7 @@ function pd.update()
     -- crank indicator: it covered the playfield, and with both controls
     -- always live it was never telling the player anything they needed.
     local events = game:tick({
-        crank  = pd.isCrankDocked() and 0 or crankDelta(),
+        crank  = pd.isCrankDocked() and 0 or crank,
         left   = pd.buttonIsPressed(pd.kButtonLeft),
         right  = pd.buttonIsPressed(pd.kButtonRight),
         a      = pd.buttonJustPressed(pd.kButtonA),
