@@ -87,7 +87,12 @@ function Game:tick(input)
     elseif self.state == Game.STATE_PLAYING then
         self:_tickPlaying(input)
     elseif self.state == Game.STATE_OVER then
+        -- The plate says "A  AGAIN", so A plays again; B goes to the title.
         if input.a then
+            self:_reset()
+            self.state = Game.STATE_PLAYING
+            self:_emit("start")
+        elseif input.b then
             self.state = Game.STATE_TITLE
         end
     end

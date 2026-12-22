@@ -162,8 +162,12 @@ do
     check(record ~= nil, "and a first score is a record")
     eq(g.best, 500, "best is kept")
 
+    g:tick({ b = true })
+    eq(g.state, Game.STATE_TITLE, "B returns to the title")
+    g.state = Game.STATE_OVER
     g:tick({ a = true })
-    eq(g.state, Game.STATE_TITLE, "A returns to the title")
+    eq(g.state, Game.STATE_PLAYING, "A plays again, as the plate says")
+    eq(g.score, 0, "from nothing")
 end
 
 --------------------------------------------------------------------------

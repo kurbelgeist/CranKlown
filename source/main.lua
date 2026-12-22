@@ -141,6 +141,15 @@ function pd.gameWillResume()
     -- The crank may have turned while the system menu was open.
     lastCrank = pd.getCrankPosition()
 end
+pd.deviceDidUnlock = pd.gameWillResume   -- unlocking does not go through resume
+
+-- Leaving mid-run (Home, sleep) keeps a record, on disk only: game over can
+-- still announce it.
+local function keep()
+    if game.score > game.best then BestScore.save(game.score) end
+end
+pd.gameWillTerminate = keep
+pd.deviceWillSleep = keep
 
 function pd.update()
     -- Read the crank EVERY frame so lastCrank never goes stale; the delta is
