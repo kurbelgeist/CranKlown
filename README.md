@@ -6,7 +6,7 @@ on the raised end, and the plank flips to catapult his partner into three rows o
 balloons. How far out on the end you catch him decides how high his partner
 flies, and only a catch right on the tip reaches the top row.
 
-**[Get it on itch.io →](https://geistpro.itch.io/cranklown)**
+**[Get it on itch.io →](https://kurbelgeist.itch.io/cranklown)**
 
 ## Controls
 
