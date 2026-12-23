@@ -87,7 +87,10 @@ function Game:tick(input)
     elseif self.state == Game.STATE_PLAYING then
         self:_tickPlaying(input)
     elseif self.state == Game.STATE_OVER then
-        -- The plate says "A  AGAIN", so A plays again; B goes to the title.
+        -- Both buttons are in use while playing: ignore them for a moment, or
+        -- the results flash past. Then A plays again, B goes to the title.
+        self.overT = (self.overT or 0) + 1
+        if self.overT <= 25 then return self.events end
         if input.a then
             self:_reset()
             self.state = Game.STATE_PLAYING
@@ -230,6 +233,7 @@ function Game:_splat()
     self:_emit("splat", { lives = self.lives, x = x })
     if self.lives <= 0 then
         self.state = Game.STATE_OVER
+        self.overT = 0
         if self.score > self.best then
             self.best = self.score
             self:_emit("record")

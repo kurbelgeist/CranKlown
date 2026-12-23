@@ -162,6 +162,8 @@ do
     check(record ~= nil, "and a first score is a record")
     eq(g.best, 500, "best is kept")
 
+    for _ = 1, 25 do g:tick({ a = true, b = true }) end
+    eq(g.state, Game.STATE_OVER, "tapping on does not skip the result")
     g:tick({ b = true })
     eq(g.state, Game.STATE_TITLE, "B returns to the title")
     g.state = Game.STATE_OVER
