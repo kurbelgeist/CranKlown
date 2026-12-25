@@ -157,7 +157,9 @@ function Fx.drawPopups()
         if p.ttl <= 0 then
             table.remove(popups, i)
         else
-            p.y = p.y + p.vy
+            -- Stop under the canopy: a receipt that kept rising covered
+            -- SCORE in the HUD band.
+            p.y = math.max(p.y + p.vy, Const.HUD_H + 6)
             if p.ttl % 6 > 0 then
                 local w = gfx.getTextSize(p.text)
                 local x = math.max(4, math.min(p.x - w / 2 - 4,
